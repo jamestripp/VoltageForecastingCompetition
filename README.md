@@ -22,3 +22,125 @@ uv pip install ukpyn
 ```
 
 There are several examples showing how to use the UKPyN portal to download data [here](https://ukpn-dso.github.io/ukpyn/tutorials/#before-running-notebooks) and you can find a basic example to verify your API key works in the verify_ukpyn_access.py file in this repository.
+
+## Submitting data
+
+You can submit data to the University of Birmingham website via an API.
+
+In `.env`, set:
+
+- `COMPETITION_URL` to the HTTPS address supplied by the organisers.
+- `COMPETITION_API_TOKEN` to your own key from the site's **My API token**
+  page.
+
+Each forecast is a JSON object with exactly five groups, `A`–`E`. Each group corresponds to a substation and
+has exactly five quantile arrays, `q1`, `q10`, `q50`, `q90`, and `q99`.
+Each array contains **48 finite numbers**, in half-hourly time order. Strings,
+booleans, NaN, infinity, missing or extra keys and the old 24-value format are
+not accepted.
+
+The following complete example loads a JSON file, checks its structure with
+`format_forecast`, submits it using `ForecastAPI.submit`, and prints the receipt.
+Run it from the repository directory after configuring `.env`. Replace the
+sample path with your forecast file for a real entry.
+
+```python
+import json
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from comp_utils import ForecastAPI, format_forecast
+
+load_dotenv(".env")
+with Path("submission.json").open(encoding="utf-8") as file:
+    payload = format_forecast(json.load(file))
+
+api = ForecastAPI(os.environ["COMPETITION_URL"], os.environ["COMPETITION_API_TOKEN"])
+receipt = api.submit(payload)  # Submits immediately and can replace today's entry.
+print(json.dumps(receipt, indent=2))
+```
+
+`submit` also validates the forecast itself. To inspect your latest submission
+or the leaderboard instead, call `api.current()` or `api.leaderboard()`,
+respectively; these do not submit a forecast.
+
+The client uses a Bearer token, a 30-second timeout, and raises an HTTP error
+for unsuccessful responses. It does not automatically retry a submission.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/submissions/` | Submit your forecast; `201` means a new daily entry and `200` means a replacement. |
+| GET | `/api/submissions/current/` | Return your latest submission, including `id`, `submitted_at`, `score` and `result`; `404` means you have none. |
+| GET | `/api/leaderboard/` | Return `generated_at`, `scoring_period`, `overall_leaderboard`, `individual_leaderboard` and `days`. |
+
+### Downloading your current submission and the leaderboard
+
+`api.current()` fetches your latest submission only; it is not a submission
+history endpoint. Its response includes the submission ID, submission time,
+score and `result` forecast. If you have not submitted, the API returns `404`,
+which the client raises as `requests.HTTPError`.
+
+`api.leaderboard()` fetches the complete leaderboard response as JSON:
+
+- `generated_at` and `scoring_period` describe when the leaderboard was
+  generated and the period being scored.
+- `overall_leaderboard` and `individual_leaderboard` contain the overall and
+  individual rankings.
+- `days` contains daily records, including scored group summaries and a flat
+  list of submissions. The daily submission list can include entries that are
+  still pending.
+
+The leaderboard includes participants' names, groups and scores, but a
+submission's `result` forecast is included only for the participant whose
+token was used. A participant who changes groups retains their historical
+group in daily records, while overall rankings use current membership. If a
+historical group has no current members, its entries may not appear in the
+overall groups' submission lists; check `days` for the daily records. Website
+filters do not filter the API response.
+
+The following example saves both responses as JSON files in the current
+directory. It saves the leaderboard even when your account has no current
+submission.
+
+```python
+import json
+import os
+from pathlib import Path
+
+import requests
+from dotenv import load_dotenv
+from comp_utils import ForecastAPI
+
+load_dotenv(".env")
+api = ForecastAPI(
+    os.environ["COMPETITION_URL"],
+    os.environ["COMPETITION_API_TOKEN"],
+)
+
+leaderboard = api.leaderboard()
+Path("leaderboard.json").write_text(
+    json.dumps(leaderboard, indent=2), encoding="utf-8"
+)
+
+try:
+    current_submission = api.current()
+except requests.HTTPError as error:
+    if error.response is None or error.response.status_code != 404:
+        raise
+    print("No current submission was found.")
+else:
+    Path("current_submission.json").write_text(
+        json.dumps(current_submission, indent=2), encoding="utf-8"
+    )
+```
+
+Run this from the repository directory after setting `COMPETITION_URL` and
+`COMPETITION_API_TOKEN` in `.env`. These GET requests only retrieve data; they
+do not submit or replace a forecast.
+
+Common API errors: `400` invalid JSON or forecast shape; `401` missing or invalid
+token; `403` suspended access or outside the configured competition dates;
+`409` a newer submission was already received; `415` wrong content type; and
+`503` submissions are closed (the response includes `next_opening_at`).
+Check the response body and contact the organisers if needed.
