@@ -36,8 +36,7 @@ In `.env`, set:
 Each forecast is a JSON object with exactly five groups, `A`–`E`. Each group corresponds to a substation and
 has exactly five quantile arrays, `q1`, `q10`, `q50`, `q90`, and `q99`.
 Each array contains **48 finite numbers**, in half-hourly time order. Strings,
-booleans, NaN, infinity, missing or extra keys and the old 24-value format are
-not accepted.
+booleans, NaN, infinity, or missing are not accepted.
 
 The following complete example loads a JSON file, checks its structure with
 `format_forecast`, submits it using `ForecastAPI.submit`, and prints the receipt.
@@ -62,11 +61,11 @@ print(json.dumps(receipt, indent=2))
 ```
 
 `submit` also validates the forecast itself. To inspect your latest submission
-or the leaderboard instead, call `api.current()` or `api.leaderboard()`,
-respectively; these do not submit a forecast.
+or the leaderboard instead, call `api.current()` or `api.leaderboard()`.
+Neither `api.current()` nor `api.leaderboard()` submit a forecast.
 
-The client uses a Bearer token, a 30-second timeout, and raises an HTTP error
-for unsuccessful responses. It does not automatically retry a submission.
+Submissions to the submit api to not automatically retry. If you recieve a HTTP error
+then you will need to resubmit.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -76,8 +75,8 @@ for unsuccessful responses. It does not automatically retry a submission.
 
 ### Downloading your current submission and the leaderboard
 
-`api.current()` fetches your latest submission only; it is not a submission
-history endpoint. Its response includes the submission ID, submission time,
+`api.current()` fetches your latest submission only.
+Its response includes the submission ID, submission time,
 score and `result` forecast. If you have not submitted, the API returns `404`,
 which the client raises as `requests.HTTPError`.
 
@@ -93,14 +92,10 @@ which the client raises as `requests.HTTPError`.
 
 The leaderboard includes participants' names, groups and scores, but a
 submission's `result` forecast is included only for the participant whose
-token was used. A participant who changes groups retains their historical
-group in daily records, while overall rankings use current membership. If a
-historical group has no current members, its entries may not appear in the
-overall groups' submission lists; check `days` for the daily records. Website
-filters do not filter the API response.
+token was used.
 
 The following example saves both responses as JSON files in the current
-directory. It saves the leaderboard even when your account has no current
+directory. It saves the leaderboard output even when your account has no current
 submission.
 
 ```python
