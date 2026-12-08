@@ -20,7 +20,9 @@ def format_forecast(forecast):
     Series can be lists, NumPy arrays, pandas Series, or other iterables.
     """
     if not isinstance(forecast, Mapping) or set(forecast) != set(SUBSTATIONS):
-        raise ValueError(f"Forecast must contain exactly the substations {SUBSTATIONS}.")
+        raise ValueError(
+            f"Forecast must contain exactly the substations {SUBSTATIONS}."
+        )
 
     result = {}
     for group in SUBSTATIONS:
@@ -33,7 +35,8 @@ def format_forecast(forecast):
             if isinstance(series, (str, bytes, Mapping)) or not isinstance(
                 series, Iterable
             ):
-                raise ValueError(f"{group}.{quantile} must be a sequence of numbers.")
+                # Preserve the validation API's ValueError contract.
+                raise ValueError(f"{group}.{quantile} must be a sequence of numbers.")  # noqa: TRY004
             values = list(series)
             if len(values) != POINTS_PER_SERIES:
                 raise ValueError(
@@ -42,7 +45,7 @@ def format_forecast(forecast):
             converted = []
             for value in values:
                 if isinstance(value, bool) or not isinstance(value, Real):
-                    raise ValueError(
+                    raise ValueError(  # noqa: TRY004
                         f"{group}.{quantile} must contain only finite numbers."
                     )
                 try:

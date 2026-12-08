@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+
 from comp_utils import CompetitionAPI, format_forecast
 
 load_dotenv(".env")

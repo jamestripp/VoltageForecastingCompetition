@@ -33,7 +33,8 @@ In `.env`, set:
 - `COMPETITION_API_TOKEN` to your own key from the site's **My API token**
   page.
 
-Install the submission client dependencies with `pip install requests python-dotenv`.
+With the virtual environment activated, install the submission client
+dependencies with `uv pip install requests python-dotenv`.
 To run the example notebook, you will also need Jupyter.
 
 Each forecast is a JSON object with exactly three substations: `S_001`,
@@ -130,9 +131,7 @@ api = CompetitionAPI(
 )
 
 leaderboard = api.leaderboard()
-Path("leaderboard.json").write_text(
-    json.dumps(leaderboard, indent=2), encoding="utf-8"
-)
+Path("leaderboard.json").write_text(json.dumps(leaderboard, indent=2), encoding="utf-8")
 
 try:
     current_submission = api.current()
@@ -155,3 +154,22 @@ token; `403` suspended access or outside the configured competition dates;
 `409` a newer submission was already received; `415` wrong content type; and
 `503` submissions are closed (the response includes `next_opening_at`).
 Check the response body and contact the organisers if needed.
+
+## Development checks
+
+GitHub Actions runs lint and formatting checks, plus Python syntax and notebook
+schema validation on Python 3.10–3.14, for pushes and pull requests. These
+checks do not execute the scripts or notebook, so CI does not need credentials,
+access the data portal or submit forecasts. Python syntax and notebook schema
+checks cover all non-ignored repository files of those types.
+
+To run the checks locally, activate the virtual environment from the setup
+above and install the check dependencies:
+
+```sh
+uv pip install "nbformat>=5,<6" ruff==0.17.1
+ruff check .
+ruff format --check .
+git ls-files -z --cached --others --exclude-standard -- '*.py' | xargs -0 python -m py_compile
+git ls-files -z --cached --others --exclude-standard -- '*.ipynb' | xargs -0 -n 1 python -c 'import sys, nbformat; nbformat.validate(nbformat.read(sys.argv[1], as_version=nbformat.NO_CONVERT))'
+```
