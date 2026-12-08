@@ -33,16 +33,26 @@ In `.env`, set:
 - `COMPETITION_API_TOKEN` to your own key from the site's **My API token**
   page.
 
-Each forecast is a JSON object with exactly five groups, `A`–`E`. Each group corresponds to a substation and
-has exactly five quantile arrays, `q1`, `q10`, `q50`, `q90`, and `q99`.
+Install the submission client dependencies with `pip install requests python-dotenv`.
+To run the example notebook, you will also need Jupyter.
+
+Each forecast is a JSON object with exactly three substations: `S_001`,
+`S_002`, and `S_003`. Each substation has exactly five quantile arrays,
+`q1`, `q10`, `q50`, `q90`, and `q99`.
 Each array contains **48 finite numbers**, in half-hourly time order. Strings,
 booleans, NaN, infinity, missing or extra keys and the old 24-value format are
-not accepted.
+not accepted. The former `A`–`E` keys are not accepted; create a new forecast
+for the three substations rather than assuming a mapping from the old groups.
 
-The following complete example loads a JSON file, checks its structure with
-`format_forecast`, submits it using `ForecastAPI.submit`, and prints the receipt.
-Run it from the repository directory after configuring `.env`. Replace the
-sample path with your forecast file for a real entry.
+[sample_submission.ipynb](sample_submission.ipynb) generates synthetic data,
+submits it, and shows how to retrieve the current submission and leaderboard.
+Running its submission cell sends a real submission and may replace today's
+entry. The sample values are not real forecasts.
+
+The following example loads your own `submission.json`, checks its structure
+with `format_forecast`, submits it using `CompetitionAPI.submit`, and prints
+the receipt. Run it from the repository directory after configuring `.env`.
+`submission.json` is ignored by Git and must be created locally.
 
 ```python
 import json
@@ -50,20 +60,21 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from comp_utils import ForecastAPI, format_forecast
+from comp_utils import CompetitionAPI, format_forecast
 
 load_dotenv(".env")
 with Path("submission.json").open(encoding="utf-8") as file:
     payload = format_forecast(json.load(file))
 
-api = ForecastAPI(os.environ["COMPETITION_URL"], os.environ["COMPETITION_API_TOKEN"])
+api = CompetitionAPI(os.environ["COMPETITION_URL"], os.environ["COMPETITION_API_TOKEN"])
 receipt = api.submit(payload)  # Submits immediately and can replace today's entry.
 print(json.dumps(receipt, indent=2))
 ```
 
 `submit` also validates the forecast itself. To inspect your latest submission
 or the leaderboard instead, call `api.current()` or `api.leaderboard()`,
-respectively; these do not submit a forecast.
+respectively; these do not submit a forecast. The previous `ForecastAPI` name
+remains available as an alias for `CompetitionAPI`.
 
 The client uses a Bearer token, a 30-second timeout, and raises an HTTP error
 for unsuccessful responses. It does not automatically retry a submission.
@@ -110,10 +121,10 @@ from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
-from comp_utils import ForecastAPI
+from comp_utils import CompetitionAPI
 
 load_dotenv(".env")
-api = ForecastAPI(
+api = CompetitionAPI(
     os.environ["COMPETITION_URL"],
     os.environ["COMPETITION_API_TOKEN"],
 )

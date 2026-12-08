@@ -8,21 +8,22 @@ from urllib.parse import urlsplit
 
 import requests
 
-GROUPS = ("A", "B", "C", "D", "E")
+SUBSTATIONS = ("S_001", "S_002", "S_003")
+GROUPS = SUBSTATIONS
 QUANTILES = ("q1", "q10", "q50", "q90", "q99")
 POINTS_PER_SERIES = 48
 
 
 def format_forecast(forecast):
-    """Validate a grouped forecast and return JSON-ready numbers.
+    """Validate a forecast by substation and return JSON-ready numbers.
 
     Series can be lists, NumPy arrays, pandas Series, or other iterables.
     """
-    if not isinstance(forecast, Mapping) or set(forecast) != set(GROUPS):
-        raise ValueError(f"Forecast must contain exactly the groups {GROUPS}.")
+    if not isinstance(forecast, Mapping) or set(forecast) != set(SUBSTATIONS):
+        raise ValueError(f"Forecast must contain exactly the substations {SUBSTATIONS}.")
 
     result = {}
-    for group in GROUPS:
+    for group in SUBSTATIONS:
         group_data = forecast[group]
         if not isinstance(group_data, Mapping) or set(group_data) != set(QUANTILES):
             raise ValueError(f"{group} must contain exactly the quantiles {QUANTILES}.")
@@ -65,7 +66,7 @@ def example_forecast():
     """Build a synthetic example; replace its values with a real forecast."""
     return {
         group: {quantile: [1.0] * POINTS_PER_SERIES for quantile in QUANTILES}
-        for group in GROUPS
+        for group in SUBSTATIONS
     }
 
 
@@ -78,7 +79,7 @@ def simulate_forecast_payload(seed=2026):
     rng = random.Random(seed)
     forecast = {}
 
-    for group_index, group in enumerate(GROUPS):
+    for group_index, group in enumerate(SUBSTATIONS):
         median = []
         for period in range(POINTS_PER_SERIES):
             intraday = 8.0 * math.sin((period / POINTS_PER_SERIES) * 2 * math.pi)
@@ -96,7 +97,7 @@ def simulate_forecast_payload(seed=2026):
     return format_forecast(forecast)
 
 
-class ForecastAPI:
+class CompetitionAPI:
     """Access the competition API with one participant's Bearer token."""
 
     def __init__(self, base_url, token):
@@ -142,3 +143,6 @@ class ForecastAPI:
     def leaderboard(self):
         """Return all leaderboard scores and only your own forecast data."""
         return self._request("GET", "/api/leaderboard/")
+
+
+ForecastAPI = CompetitionAPI
